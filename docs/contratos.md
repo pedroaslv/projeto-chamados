@@ -165,6 +165,94 @@ Content-Type: application/json
 }
 ```
 
+## Implementação inicial (Atividade 3 — versão em memória)
+
+A primeira versão implementada do back-end (FastAPI, dados em memória, sem banco de dados) simplifica o recurso `chamado` em relação ao contrato completo acima, para atender ao escopo da atividade:
+
+| Campo | Tipo | Obrigatório | Descrição |
+|---|---|---|---|
+| id | texto | Não | Identificador incremental gerado pelo servidor |
+| titulo | texto | Sim | Título do chamado |
+| descricao | texto | Sim | Detalhamento do problema |
+| prioridade | texto | Sim | Uma das opções: `baixa`, `media`, `alta` |
+
+Endpoints implementados: `GET /chamados` e `POST /chamados`.
+
+Decisão registrada: a resposta de erro desta versão usa o campo `campos` (em vez de `detalhes`, do contrato original), conforme o formato pedido no enunciado da atividade. Os campos `status`, `cliente`, `atendente` e as demais regras (mensagens, transições de status etc.) ficam para uma próxima iteração, quando o cadastro de usuários e a persistência forem implementados.
+
+## Persistência (Atividade 4 — SQLite)
+
+A partir desta etapa, os chamados deixam de ser mantidos apenas em memória e passam a ser gravados em um banco SQLite local (arquivo `backend/chamados.db`, não versionado). O modelo do recurso ganhou os campos `status` e `criado_em`, gerados pelo servidor/banco:
+
+| Campo | Tipo | Obrigatório na criação? | Descrição |
+|---|---|---|---|
+| id | número inteiro | Não | Identificador gerado pelo banco (autoincremento) |
+| titulo | texto | Sim | Título do chamado |
+| descricao | texto | Sim | Detalhamento do problema |
+| prioridade | texto | Sim | Uma das opções: `baixa`, `media`, `alta` |
+| status | texto | Não | Uma das opções: `aberto`, `em_andamento`, `fechado`. Preenchido com `aberto` pelo banco quando não informado |
+| criado_em | data/hora | Não | Preenchida pelo banco na criação |
+
+Endpoints implementados: `GET /chamados`, `GET /chamados/{id}` e `POST /chamados`.
+
+### Exemplo — consulta por id inexistente
+```
+GET /chamados/999
+```
+```
+HTTP/1.1 404 Not Found
+
+{
+  "erro": "CHAMADO_NAO_ENCONTRADO",
+  "mensagem": "Não existe chamado com o id informado."
+}
+```
+
+### Exemplo — cadastro válido
+```
+POST /chamados
+Content-Type: application/json
+
+{
+  "titulo": "Não consigo acessar o sistema",
+  "descricao": "A tela de autenticação informa que minhas credenciais são inválidas.",
+  "prioridade": "alta"
+}
+```
+```
+HTTP/1.1 201 Created
+
+{
+  "id": 1,
+  "titulo": "Não consigo acessar o sistema",
+  "descricao": "A tela de autenticação informa que minhas credenciais são inválidas.",
+  "prioridade": "alta",
+  "status": "aberto",
+  "criado_em": "2026-09-13 14:05:20"
+}
+```
+
+### Exemplo — dados inválidos
+```
+POST /chamados
+Content-Type: application/json
+
+{
+  "titulo": "t",
+  "descricao": "d",
+  "prioridade": "urgente"
+}
+```
+```
+HTTP/1.1 400 Bad Request
+
+{
+  "erro": "DADOS_INVALIDOS",
+  "mensagem": "Não foi possível cadastrar o chamado.",
+  "campos": { "prioridade": "Use baixa, media ou alta." }
+}
+```
+
 ## Decisões e dúvidas pendentes
 
 Decisões
